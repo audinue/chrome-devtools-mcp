@@ -36,7 +36,8 @@ jobs:
       - name: Resolve upstream devtools-frontend revision
         id: rev
         run: |
-          rev=$(git -C mirror log -1 --grep=GitOrigin-RevId --format='%(trailers:key=GitOrigin-RevId,valueonly)' | tail -n1 | tr -d '[:space:]')
+          rev=$(git -C mirror log -1 --grep=GitOrigin-RevId --format='%(trailers:key=GitOrigin-RevId,valueonly)' | grep -m1 . | tr -d '[:space:]')
+          test -n "$rev"
           echo "rev=$rev" >> "$GITHUB_OUTPUT"
           echo "devtools-frontend revision: $rev"
 
