@@ -1,5 +1,16 @@
 # Chrome DevTools for agents
 
+> **Fork note:** this fork (`@audinue/chrome-devtools-mcp` on GitHub Packages) removes the URL scheme guardrails, so tools can open and list `chrome://`, `chrome-untrusted://`, `chrome-extension://` and `devtools://` pages. The only change is in `src/utils/url.ts`; `.github/workflows/publish-github-packages.yml` builds and publishes every push to `main`.
+>
+> Install needs a GitHub token with `read:packages` in `~/.npmrc`:
+>
+> ```
+> @audinue:registry=https://npm.pkg.github.com
+> //npm.pkg.github.com/:_authToken=<token>
+> ```
+>
+> Then run `bunx @audinue/chrome-devtools-mcp@latest` or `npx -y @audinue/chrome-devtools-mcp@latest`.
+
 [![npm chrome-devtools-mcp package](https://img.shields.io/npm/v/chrome-devtools-mcp.svg)](https://npmjs.org/package/chrome-devtools-mcp)
 
 Chrome DevTools for agents (`chrome-devtools-mcp`) lets your coding agent (such as Antigravity, Claude, Cursor or Copilot)

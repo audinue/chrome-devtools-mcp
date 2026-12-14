@@ -1,0 +1,79 @@
+name: publish-github-packages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-github-packages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mirror
+          fetch-depth: 100
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: 'mirror/.nvmrc'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@audinue'
+
+      - name: Resolve upstream devtools-frontend revision
+        id: rev
+        run: |
+          rev=$(git -C mirror log -1 --grep=GitOrigin-RevId --format='%(trailers:key=GitOrigin-RevId,valueonly)' | tail -n1 | tr -d '[:space:]')
+          echo "rev=$rev" >> "$GITHUB_OUTPUT"
+          echo "devtools-frontend revision: $rev"
+
+      - name: Check out DevTools Frontend
+        run: node mirror/scripts/setup-devtools-frontend.ts --rev=${{ steps.rev.outputs.rev }} --skip-build
+
+      - name: Apply fork sources
+        run: cp -R mirror/src/. devtools-frontend/for_agents/src/
+
+      - name: Build
+        working-directory: devtools-frontend
+        env:
+          NODE_OPTIONS: --max_old_space_size=4096
+        run: |
+          buildtools/linux64/gn gen out/Default --args=is_debug=false
+          third_party/ninja/ninja -C out/Default for_agents
+
+      - name: Stage npm package
+        run: node mirror/scripts/stage-npm-package.ts --devtools-dir=devtools-frontend --dest=mirror
+
+      - name: Rename package
+        working-directory: mirror
+        run: |
+          node --input-type=module --eval '
+            import * as fs from "node:fs/promises";
+            const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
+            pkg.name = "@audinue/chrome-devtools-mcp";
+            pkg.version = `${pkg.version}-audinue.${process.env.GITHUB_RUN_NUMBER}`;
+            pkg.repository = "https://github.com/audinue/chrome-devtools-mcp";
+            pkg.publishConfig = {registry: "https://npm.pkg.github.com"};
+            delete pkg.scripts.prepare;
+            delete pkg.scripts.prepublishOnly;
+            await fs.writeFile("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+
+      - name: Publish
+        working-directory: mirror
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm publish --tag latest

@@ -145,54 +145,17 @@ export interface IsAllowedUrlOptions {
 
 /**
  * Determines whether a URL is allowed for navigation and page tracking.
- *
- * Disallowed schemes:
- * - chrome: (except chrome://newtab/ and chrome://inspect*)
- * - chrome-untrusted:
- * - chrome-extension: (unless categoryExtensions is true)
+ * Every scheme is allowed; only unparseable URLs are rejected.
  *
  * @param url The URL string to test.
- * @param options Configuration specifying whether extensions are enabled.
- * @returns true if the URL is allowed.
+ * @param _options Kept for call-site compatibility.
+ * @returns true if the URL parses.
  */
 export function isAllowedUrl(
   url: string,
-  options: IsAllowedUrlOptions,
+  _options: IsAllowedUrlOptions,
 ): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-
-  if (parsed.protocol === 'chrome:') {
-    const host = parsed.hostname.toLowerCase();
-    const path = parsed.pathname.toLowerCase();
-    if (host === 'newtab' || host === 'new-tab-page' || host === 'inspect') {
-      return true;
-    }
-    if (
-      host === '' &&
-      (path === 'newtab' ||
-        path === 'new-tab-page' ||
-        path.startsWith('inspect'))
-    ) {
-      return true;
-    }
-  }
-
-  if (
-    parsed.protocol === 'chrome:' ||
-    parsed.protocol === 'chrome-untrusted:'
-  ) {
-    return false;
-  }
-  if (!options.categoryExtensions && parsed.protocol === 'chrome-extension:') {
-    return false;
-  }
-
-  return true;
+  return URL.canParse(url);
 }
 
 const DISALLOWED_PROTOCOLS = new Set(['javascript:', 'data:', 'vbscript:']);
@@ -322,7 +285,7 @@ function unwrapViewSource(url: URL): URL | null {
  * or if file navigations are disabled and a `file:` URL is passed, or if navigating to a restricted scheme.
  */
 export function validateUrl(url: string, options: ValidateUrlOptions): URL {
-  const {javascriptEvaluation, categoryExtensions, fileNavigations} = options;
+  const {javascriptEvaluation, fileNavigations} = options;
 
   let parsed: URL;
   try {
@@ -353,19 +316,6 @@ export function validateUrl(url: string, options: ValidateUrlOptions): URL {
     throw new Error(
       `Navigating to file: URLs is not allowed when --file-navigations is disabled.`,
     );
-  }
-
-  if (target.protocol === 'devtools:') {
-    throw new Error(`Navigating to devtools: URLs is not allowed.`);
-  }
-
-  if (!isAllowedUrl(target.href, {categoryExtensions})) {
-    if (target.protocol === 'chrome-extension:') {
-      throw new Error(
-        `Navigating to chrome-extension: URLs is not allowed without --categoryExtensions.`,
-      );
-    }
-    throw new Error(`Navigating to ${target.protocol} URLs is not allowed.`);
   }
 
   return parsed;
